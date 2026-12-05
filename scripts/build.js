@@ -24,7 +24,7 @@ function bundleFile(file) {
                 outfile: `dist/${file}`,
                 bundle: true,
                 platform: 'browser',
-                define: { CDN: true },
+                define: { CDN: 'true' },
             })
 
             // Build a minified version.
@@ -34,7 +34,7 @@ function bundleFile(file) {
                 bundle: true,
                 minify: true,
                 platform: 'browser',
-                define: { CDN: true },
+                define: { CDN: 'true' },
             }).then(() => {
                 outputSize('mousetrap', `dist/${file.replace('.js', '.min.js')}`)
             })
@@ -61,14 +61,22 @@ function bundleFile(file) {
     })[file]()
 }
 
-function build(options) {
+async function build(options) {
     options.define || (options.define = {})
     options.define['process.env.NODE_ENV'] = process.argv.includes('--production') ? `'production'` : `'development'`
 
-    return esbuild.build({
-        watch: process.argv.includes('--watch'),
-        ...options,
-    }).catch(() => process.exit(1))
+    try {
+        if (process.argv.includes('--watch')) {
+            const context = await esbuild.context(options)
+            await context.rebuild()
+            await context.watch()
+            return
+        }
+
+        await esbuild.build(options)
+    } catch {
+        process.exit(1)
+    }
 }
 
 function outputSize(pkg, file) {
